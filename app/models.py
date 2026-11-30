@@ -161,8 +161,8 @@ class Nota:
             self.__atividade_1
             + self.__atividade_2
             + self.__atividade_3
-            + self.__trabalho_final
-        ) / 4
+            + (self.__trabalho_final * 2)
+        ) / 5
 
     def __str__(self) -> str:
         return f"Atividade 1: {self.__atividade_1} | Atividade 2: {self.__atividade_2} | Atividade 3: {self.__atividade_3} | Trabalho Final: {self.__trabalho_final}"

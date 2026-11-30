@@ -5,6 +5,10 @@ from sqlite3 import Connection, Error
 class BD:
     @staticmethod
     def conectar() -> Connection | None:
+        """
+        Inicia e retorna uma conexão com o Banco de dados SqLite.
+        """
+
         try:
             conexao = sqlite3.connect("educ4_data_base.db")
             conexao.execute("PRAGMA foreign_keys = ON")
@@ -19,7 +23,7 @@ class BD:
         """
         Recebe uma lista de queries que são executadas para a criação das tabelas.
         """
-        
+
         for query in queries:
             if not BD.executar_cud(query):
                 return False
@@ -30,7 +34,7 @@ class BD:
         """
         Lista o nome de todas as tabelas existentes no banco sqLite.
         """
-        
+
         query = """
             SELECT name
             FROM sqlite_master
@@ -46,7 +50,7 @@ class BD:
         """
         Retorna apenas um valor a partir da query e parametros inseridos.
         """
-        
+
         conexao = BD.conectar()
         if not conexao:
             return None
@@ -66,7 +70,7 @@ class BD:
         """
         Retorna uma lista de valores a partir da query e parametros inseridos.
         """
-        
+
         conexao = BD.conectar()
         if not conexao:
             return []
@@ -116,8 +120,8 @@ def criar_tabelas() -> bool:
         queries=[
             """
             CREATE TABLE IF NOT EXISTS perfil (
-                id_perfil integer PRIMARY KEY,
-                tipo_perfil  VARCHAR(100) UNIQUE NOT NULL
+                id_perfil INTEGER PRIMARY KEY,
+                tipo_perfil VARCHAR(100) UNIQUE NOT NULL
             )
             """,
             """
@@ -127,7 +131,11 @@ def criar_tabelas() -> bool:
                 nome TEXT NOT NULL,
                 login VARCHAR(100) UNIQUE NOT NULL,
                 senha TEXT NOT NULL,
-                FOREIGN KEY (id_perfil) REFERENCES perfil(id_perfil)
+
+                FOREIGN KEY (id_perfil)
+                REFERENCES perfil(id_perfil)
+                ON UPDATE CASCADE
+                ON DELETE RESTRICT
             )
             """,
             """
@@ -135,14 +143,22 @@ def criar_tabelas() -> bool:
                 id_aluno INTEGER PRIMARY KEY,
                 matricula TEXT NOT NULL UNIQUE,
                 id_usuario INTEGER NOT NULL UNIQUE,
-                FOREIGN KEY (id_usuario) REFERENCES usuarios(id_usuario)
+
+                FOREIGN KEY (id_usuario)
+                REFERENCES usuarios(id_usuario)
+                ON UPDATE CASCADE
+                ON DELETE CASCADE
             )
             """,
             """
             CREATE TABLE IF NOT EXISTS professores (
                 id_professor INTEGER PRIMARY KEY,
                 id_usuario INTEGER NOT NULL UNIQUE,
-                FOREIGN KEY (id_usuario) REFERENCES usuarios(id_usuario)
+
+                FOREIGN KEY (id_usuario)
+                REFERENCES usuarios(id_usuario)
+                ON UPDATE CASCADE
+                ON DELETE CASCADE
             )
             """,
             """
@@ -152,16 +168,46 @@ def criar_tabelas() -> bool:
                 nome_curso TEXT NOT NULL,
                 carga_horaria INTEGER NOT NULL CHECK(carga_horaria > 0),
                 descricao TEXT,
-                FOREIGN KEY (id_professor) REFERENCES professores(id_professor)
+
+                FOREIGN KEY (id_professor)
+                REFERENCES professores(id_professor)
+                ON UPDATE CASCADE
+                ON DELETE RESTRICT
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS horarios_curso (
+                id_horario INTEGER PRIMARY KEY AUTOINCREMENT,
+                id_curso INTEGER NOT NULL,
+                dia_semana INTEGER NOT NULL,
+                hora_inicio TEXT NOT NULL,
+                hora_fim TEXT NOT NULL,
+
+                CHECK (dia_semana BETWEEN 1 AND 7),
+                CHECK (hora_fim > hora_inicio),
+
+                FOREIGN KEY (id_curso)
+                REFERENCES cursos(id_curso)
+                ON UPDATE CASCADE
+                ON DELETE CASCADE
             )
             """,
             """
             CREATE TABLE IF NOT EXISTS matriculas (
                 id_aluno INTEGER NOT NULL,
                 id_curso INTEGER NOT NULL,
+
                 PRIMARY KEY(id_aluno, id_curso),
-                FOREIGN KEY (id_aluno) REFERENCES alunos(id_aluno),
-                FOREIGN KEY (id_curso) REFERENCES cursos(id_curso)
+
+                FOREIGN KEY (id_aluno)
+                REFERENCES alunos(id_aluno)
+                ON UPDATE CASCADE
+                ON DELETE CASCADE,
+
+                FOREIGN KEY (id_curso)
+                REFERENCES cursos(id_curso)
+                ON UPDATE CASCADE
+                ON DELETE CASCADE
             )
             """,
             """
@@ -170,10 +216,15 @@ def criar_tabelas() -> bool:
                 id_curso INTEGER NOT NULL,
                 atividade_1 DECIMAL CHECK (atividade_1 BETWEEN 0 AND 10),
                 atividade_2 DECIMAL CHECK (atividade_2 BETWEEN 0 AND 10),
-                atividade_3 DECIMAL CHECk (atividade_3 BETWEEN 0 AND 10),
+                atividade_3 DECIMAL CHECK (atividade_3 BETWEEN 0 AND 10),
                 trabalho_final DECIMAL CHECK (trabalho_final BETWEEN 0 AND 10),
-                PRIMARY KEY(id_aluno,id_curso),
-                FOREIGN KEY (id_aluno,id_curso) REFERENCES matriculas(id_aluno,id_curso)
+
+                PRIMARY KEY(id_aluno, id_curso),
+
+                FOREIGN KEY (id_aluno, id_curso)
+                REFERENCES matriculas(id_aluno, id_curso)
+                ON UPDATE CASCADE
+                ON DELETE CASCADE
             )
             """,
         ]
@@ -184,6 +235,7 @@ def popular_dados_iniciais() -> bool:
     """
     Insere os perfis básicos e o usuário admin inicial caso não existam.
     """
+    
     inserir_perfil_admin = BD.executar_cud(
         "INSERT OR IGNORE INTO perfil (id_perfil, tipo_perfil) VALUES (1, 'admin')"
     )
@@ -211,7 +263,10 @@ def popular_dados_iniciais() -> bool:
 if __name__ == "__main__":
     if criar_tabelas():
         BD.listar_tabelas()
-        popular_dados_iniciais()
-        print("Dados iniciais (perfis e admin) verificados com sucesso!")
+
+        if popular_dados_iniciais():
+            print("Dados iniciais (perfis e admin) verificados com sucesso!")
+        else:
+            print("Erro ao inserir os dados iniciais.")
     else:
         print("Erro ao criar tabelas.")

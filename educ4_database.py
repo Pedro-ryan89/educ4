@@ -16,46 +16,23 @@ class BD:
     
     @staticmethod
     def criar_tabelas(queries: list[str]) -> bool:
-        conexao = BD.conectar()
-
-        if not conexao:
-            return False
-        
-        try:
-            cursor = conexao.cursor()
-            
-            for query in queries:
-                cursor.execute(query)
-                conexao.commit()
-                
-            return True
-        except Error as e:
-            print(e)
-            return False
-        finally:
-            if conexao:
-                conexao.close()
+        for query in queries:
+            if not BD.executar_cud(query):
+                return False
+        return True
 
     @staticmethod
-    def listar_tabelas() -> bool:
-        conexao = BD.conectar()
-
-        if not conexao:
-            return False
-        try:
-            visualizar_tabelas = """
-                SELECT name
-                FROM sqlite_master
-                WHERE type = 'table';
-            """
-            cursor = conexao.cursor()
-            cursor.execute(visualizar_tabelas)
-            tabelas = cursor.fetchall()
-            print(f"tabelas econtradas: {tabelas}\n")
-            return True
-        except sqlite3.Error as e:
-            print(e)
-            return False
+    def listar_tabelas() -> list[str]:
+        query = """
+            SELECT name
+            FROM sqlite_master
+            WHERE type = 'table' AND name NOT LIKE 'sqlite_%';
+        """
+        linhas = BD.consultar_todos_registros(query)
+        nomes_tabelas = [linha["name"] for linha in linhas]
+        print(f"Tabelas encontradas: {nomes_tabelas}\n")
+        return nomes_tabelas
+        
         
     @staticmethod
     def consultar_um_registro(query: str, params: tuple = ()):
@@ -185,8 +162,27 @@ def criar_tabelas() -> bool:
 
 
 
+def popular_dados_iniciais() -> bool:
+    """
+    Insere os perfis básicos e o usuário admin inicial caso não existam.
+    """
+    BD.executar_cud("INSERT OR IGNORE INTO perfil (id_perfil, tipo_perfil) VALUES (1, 'admin')")
+    BD.executar_cud("INSERT OR IGNORE INTO perfil (id_perfil, tipo_perfil) VALUES (2, 'professor')")
+    BD.executar_cud("INSERT OR IGNORE INTO perfil (id_perfil, tipo_perfil) VALUES (3, 'aluno')")
+
+    sucesso_da_silva = BD.executar_cud(
+        """
+        INSERT OR IGNORE INTO usuarios (id_usuario, id_perfil, nome, login, senha) 
+        VALUES (1, 1, 'admin_sistema', 'admin@educ4.com', 'admin')
+        """
+    )
+    return sucesso_da_silva
+
+
 if __name__ == "__main__":
     if criar_tabelas():
         BD.listar_tabelas()
+        popular_dados_iniciais()
+        print("Dados iniciais (perfis e admin) verificados com sucesso!")
     else:
-        print("bleh")
+        print("Erro ao criar tabelas.")

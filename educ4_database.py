@@ -8,6 +8,7 @@ class BD:
         try:
             conexao = sqlite3.connect("educ4_data_base.db")
             conexao.execute("PRAGMA foreign_keys = ON")
+            conexao.row_factory = sqlite3.Row # bascimente faz o retorno nao ser mais uma tupla cega, se tornando um objeto que permite acessar as colunas pelo nome
             return conexao
         except Error as e:
             print(e)
@@ -55,7 +56,58 @@ class BD:
         except sqlite3.Error as e:
             print(e)
             return False
-
+        
+    @staticmethod
+    def consultar_um_registro(query: str, params: tuple = ()):
+        conexao = BD.conectar()
+        if not conexao:
+            return None
+        try:
+            cursor = conexao.cursor()
+            cursor.execute(query,params)
+            return cursor.fetchone() # vai pegar o primeiro registro encontrado ou retorna None se nao achar nada na hora
+        except Error as e:
+            print(f"Erro na consulta: {e}")
+            return None
+        finally:
+            if conexao:
+                conexao.close() # garantia de que a conexão vai fechar se der algum erro na hora
+                
+    @staticmethod
+    def consultar_todos_registros(query: str,params: tuple = ()) -> list:
+        conexao = BD.conectar()
+        if not conexao:
+            return []
+        try:
+            cursor = conexao.cursor()
+            cursor.execute(query,params)
+            return cursor.fetchall() # devolve uma lista com todas as linhas da tabela
+        except Error as e:
+            print(f"Erro na consulta: {e}")
+            return []
+        finally:
+            if conexao:
+                conexao.close()
+                
+    @staticmethod
+    # faz o CREATE,UPDATE e o DELETE
+    def executar_cud(query: str, params: tuple = ()) -> bool:
+        conexao = BD.conectar()
+        if not conexao:
+            return False
+        try:
+            cursor = conexao.cursor()
+            cursor.execute(query,params)
+            conexao.commit() # salvando de forma definitiva no BD
+            return True
+        except Error as e:
+            print(f"Erro na consulta: {e}")
+            return False
+        finally:
+            if conexao:
+                conexao.close()
+                
+    
 
 def criar_tabelas() -> bool:
     """
@@ -129,6 +181,9 @@ def criar_tabelas() -> bool:
             
         ]
     )
+
+
+
 
 if __name__ == "__main__":
     if criar_tabelas():

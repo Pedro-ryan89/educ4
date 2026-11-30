@@ -1,252 +1,217 @@
 import sqlite3
-from sqlite3 import Error
+from sqlite3 import Connection, Error
 
 
-### conexão com o banco de dados
-def conectar():
-    try:
-        return sqlite3.connect("teste.db")
-    except Error as e:
-        print(e)
-        return None
+class BD:
+    @staticmethod
+    def conectar() -> Connection | None:
+        try:
+            conexao = sqlite3.connect("educ4_data_base.db")
+            conexao.execute("PRAGMA foreign_keys = ON")
+            conexao.row_factory = sqlite3.Row  # bascimente faz o retorno nao ser mais uma tupla cega, se tornando um objeto que permite acessar as colunas pelo nome
+            return conexao
+        except Error as e:
+            print(e)
+            return None
 
-
-### criação das tabelas
-def criar_tabela():
-    try:
-        conn = conectar()
-        sql_create_usuarios_table = """ CREATE TABLE IF NOT EXISTS usuarios (
-                                            id integer PRIMARY KEY,
-                                            nome text NOT NULL,
-                                            email text NOT NULL UNIQUE,
-                                            senha text NOT NULL,
-                                            perfil text NOT NULL
-                                        ); """
-        sql_create_produtos_table = """ CREATE TABLE IF NOT EXISTS produtos (
-                                            id integer PRIMARY KEY,
-                                            nome text NOT NULL,
-                                            preco real NOT NULL,
-                                            quantidade integer NOT NULL
-                                        ); """
-        cursor = conn.cursor()
-        cursor.execute(sql_create_usuarios_table)
-        cursor.execute(sql_create_produtos_table)
-        conn.commit()
-    except Error as e:
-        print(e)
-    finally:
-        if conn:
-            conn.close()
-
-
-### dados iniciais do banco de dados
-def preencher_dados_iniciais():
-
-    try:
-        conn = conectar()
-        cursor = conn.cursor()
-        cursor.execute(
-            "INSERT OR IGNORE INTO usuarios (id, nome, email, senha, perfil) VALUES (1, 'Admin', 'admin@admin.com', 'admin', 'admin')"
-        )
-        cursor.execute(
-            "INSERT OR IGNORE INTO usuarios (id, nome, email, senha, perfil) VALUES (2, 'Comum', 'comum@comum.com', 'comum', 'comum')"
-        )
-        conn.commit()
-    except Error as e:
-        print(e)
-    finally:
-        if conn:
-            conn.close()
-
-
-def autenticar_usuario(email, senha):
-    try:
-        conn = conectar()
-        cursor = conn.cursor()
-        cursor.execute(
-            "SELECT id, nome, email, perfil FROM usuarios WHERE email = ? and senha=?",
-            (email, senha),
-        )
-        return cursor.fetchone()
-    except Exception:
-        return None
-    finally:
-        if conn:
-            conn.close()
-
-
-def cadastrar_usuario(nome, email, senha, perfil):
-
-    try:
-        conn = conectar()
-        cursor = conn.cursor()
-        cursor.execute(
-            "INSERT INTO usuarios (nome, email, senha, perfil) VALUES (?, ?, ?, ?)",
-            (nome, email, senha, perfil),
-        )
-        conn.commit()
+    @staticmethod
+    def criar_tabelas(queries: list[str]) -> bool:
+        """
+        Recebe uma lista de queries que são executadas para a criação das tabelas.
+        """
+        
+        for query in queries:
+            if not BD.executar_cud(query):
+                return False
         return True
-    except Exception:
-        return False
-    finally:
-        if conn:
-            conn.close()
+
+    @staticmethod
+    def listar_tabelas() -> list[str]:
+        """
+        Lista o nome de todas as tabelas existentes no banco sqLite.
+        """
+        
+        query = """
+            SELECT name
+            FROM sqlite_master
+            WHERE type = 'table' AND name NOT LIKE 'sqlite_%';
+        """
+        linhas = BD.consultar_todos_registros(query)
+        nomes_tabelas = [linha["name"] for linha in linhas]
+        print(f"Tabelas encontradas: {nomes_tabelas}\n")
+        return nomes_tabelas
+
+    @staticmethod
+    def consultar_um_registro(query: str, params: tuple = ()):
+        """
+        Retorna apenas um valor a partir da query e parametros inseridos.
+        """
+        
+        conexao = BD.conectar()
+        if not conexao:
+            return None
+        try:
+            cursor = conexao.cursor()
+            cursor.execute(query, params)
+            return cursor.fetchone()  # vai pegar o primeiro registro encontrado ou retorna None se nao achar nada na hora
+        except Error as e:
+            print(f"Erro na consulta: {e}")
+            return None
+        finally:
+            if conexao:
+                conexao.close()  # garantia de que a conexão vai fechar se der algum erro na hora
+
+    @staticmethod
+    def consultar_todos_registros(query: str, params: tuple = ()) -> list:
+        """
+        Retorna uma lista de valores a partir da query e parametros inseridos.
+        """
+        
+        conexao = BD.conectar()
+        if not conexao:
+            return []
+        try:
+            cursor = conexao.cursor()
+            cursor.execute(query, params)
+            return cursor.fetchall()  # devolve uma lista com todas as linhas da tabela
+        except Error as e:
+            print(f"Erro na consulta: {e}")
+            return []
+        finally:
+            if conexao:
+                conexao.close()
+
+    @staticmethod
+    # faz o CREATE,UPDATE e o DELETE
+    def executar_cud(query: str, params: tuple = ()) -> bool:
+        """
+        Permite realizar queries de:
+            - Criação (CREATE)
+            - Atualização (UPDATE)
+            - Deleção (DELETE)
+        """
+
+        conexao = BD.conectar()
+        if not conexao:
+            return False
+        try:
+            cursor = conexao.cursor()
+            cursor.execute(query, params)
+            conexao.commit()  # salvando de forma definitiva no BD
+            return True
+        except Error as e:
+            print(f"Erro na consulta: {e}")
+            return False
+        finally:
+            if conexao:
+                conexao.close()
 
 
-def listar_usuarios():
-    try:
-        conn = conectar()
-        cursor = conn.cursor()
-        cursor.execute("SELECT id, nome, email, perfil FROM usuarios")
-        return cursor.fetchall()
-    except Exception:
-        return []
-    finally:
-        if conn:
-            conn.close()
+def criar_tabelas() -> bool:
+    """
+    Criar todas as tabelas necessárias para o sistema funcionar adequadamente.
+    """
 
-
-def deletar_usuario(id_usuario):
-
-    try:
-        conn = conectar()
-        cursor = conn.cursor()
-        cursor.execute("DELETE FROM usuarios WHERE id = ?", (id_usuario,))
-        conn.commit()
-        return True
-    except Exception:
-        return False
-    finally:
-        if conn:
-            conn.close()
-
-
-def atualizar_usuario(id_usuario, nome, email, senha, perfil):
-    try:
-        conn = conectar()
-        cursor = conn.cursor()
-        if senha == "":
-            cursor.execute(
-                "UPDATE usuarios SET nome = ?, email = ?, perfil = ? WHERE id = ?",
-                (nome, email, perfil, id_usuario),
+    return BD.criar_tabelas(
+        queries=[
+            """
+            CREATE TABLE IF NOT EXISTS perfil (
+                id_perfil integer PRIMARY KEY,
+                tipo_perfil  VARCHAR(100) UNIQUE NOT NULL
             )
-        else:
-            cursor.execute(
-                "UPDATE usuarios SET nome = ?, email = ?, senha = ?, perfil = ? WHERE id = ?",
-                (nome, email, senha, perfil, id_usuario),
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS usuarios (
+                id_usuario INTEGER PRIMARY KEY,
+                id_perfil INTEGER NOT NULL,
+                nome TEXT NOT NULL,
+                login VARCHAR(100) UNIQUE NOT NULL,
+                senha TEXT NOT NULL,
+                FOREIGN KEY (id_perfil) REFERENCES perfil(id_perfil)
             )
-        conn.commit()
-        return True
-    except Exception:
-        return False
-    finally:
-        if conn:
-            conn.close()
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS alunos (
+                id_aluno INTEGER PRIMARY KEY,
+                matricula TEXT NOT NULL UNIQUE,
+                id_usuario INTEGER NOT NULL UNIQUE,
+                FOREIGN KEY (id_usuario) REFERENCES usuarios(id_usuario)
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS professores (
+                id_professor INTEGER PRIMARY KEY,
+                id_usuario INTEGER NOT NULL UNIQUE,
+                FOREIGN KEY (id_usuario) REFERENCES usuarios(id_usuario)
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS cursos (
+                id_curso INTEGER PRIMARY KEY,
+                id_professor INTEGER NOT NULL,
+                nome_curso TEXT NOT NULL,
+                carga_horaria INTEGER NOT NULL CHECK(carga_horaria > 0),
+                descricao TEXT,
+                FOREIGN KEY (id_professor) REFERENCES professores(id_professor)
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS matriculas (
+                id_aluno INTEGER NOT NULL,
+                id_curso INTEGER NOT NULL,
+                PRIMARY KEY(id_aluno, id_curso),
+                FOREIGN KEY (id_aluno) REFERENCES alunos(id_aluno),
+                FOREIGN KEY (id_curso) REFERENCES cursos(id_curso)
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS notas (
+                id_aluno INTEGER NOT NULL,
+                id_curso INTEGER NOT NULL,
+                atividade_1 DECIMAL CHECK (atividade_1 BETWEEN 0 AND 10),
+                atividade_2 DECIMAL CHECK (atividade_2 BETWEEN 0 AND 10),
+                atividade_3 DECIMAL CHECk (atividade_3 BETWEEN 0 AND 10),
+                trabalho_final DECIMAL CHECK (trabalho_final BETWEEN 0 AND 10),
+                PRIMARY KEY(id_aluno,id_curso),
+                FOREIGN KEY (id_aluno,id_curso) REFERENCES matriculas(id_aluno,id_curso)
+            )
+            """,
+        ]
+    )
 
 
-def atualizar_senha(id_usuario, nova_senha):
-    try:
-        conn = conectar()
-        cursor = conn.cursor()
-        cursor.execute(
-            "UPDATE usuarios SET senha = ? WHERE id = ?",
-            (nova_senha, id_usuario),
-        )
-        conn.commit()
-        return True
-    except Exception:
-        return False
-    finally:
-        if conn:
-            conn.close()
+def popular_dados_iniciais() -> bool:
+    """
+    Insere os perfis básicos e o usuário admin inicial caso não existam.
+    """
+    inserir_perfil_admin = BD.executar_cud(
+        "INSERT OR IGNORE INTO perfil (id_perfil, tipo_perfil) VALUES (1, 'admin')"
+    )
+    inserir_perfil_professor = BD.executar_cud(
+        "INSERT OR IGNORE INTO perfil (id_perfil, tipo_perfil) VALUES (2, 'professor')"
+    )
+    inserir_perfil_aluno = BD.executar_cud(
+        "INSERT OR IGNORE INTO perfil (id_perfil, tipo_perfil) VALUES (3, 'aluno')"
+    )
+    inserir_admin = BD.executar_cud(
+        """
+        INSERT OR IGNORE INTO usuarios (id_usuario, id_perfil, nome, login, senha)
+        VALUES (1, 1, 'admin_sistema', 'admin@educ4.com', 'admin')
+        """
+    )
+
+    return (
+        inserir_perfil_admin
+        and inserir_perfil_professor
+        and inserir_perfil_aluno
+        and inserir_admin
+    )
 
 
-def encontrar_usuario_por_id(id_usuario):
-    try:
-        conn = conectar()
-        cursor = conn.cursor()
-        cursor.execute(
-            "SELECT id, nome, email, perfil FROM usuarios WHERE id = ?", (id_usuario,)
-        )
-        return cursor.fetchone()
-    except Exception:
-        return None
-    finally:
-        if conn:
-            conn.close()
-
-
-def cadastrar_produto(nome, preco, quantidade):
-    try:
-        conn = conectar()
-        cursor = conn.cursor()
-        cursor.execute(
-            "INSERT INTO produtos (nome, preco, quantidade) VALUES (?, ?, ?)",
-            (nome, preco, quantidade),
-        )
-        conn.commit()
-        return True
-    except Exception:
-        return False
-    finally:
-        if conn:
-            conn.close()
-
-
-def listar_produtos():
-    try:
-        conn = conectar()
-        cursor = conn.cursor()
-        cursor.execute("SELECT id, nome, preco, quantidade FROM produtos")
-        return cursor.fetchall()
-    except Exception:
-        return []
-    finally:
-        if conn:
-            conn.close()
-
-
-def deletar_produto(id_produto):
-    try:
-        conn = conectar()
-        cursor = conn.cursor()
-        cursor.execute("DELETE FROM produtos WHERE id = ?", (id_produto,))
-        conn.commit()
-        return True
-    except Exception:
-        return False
-    finally:
-        if conn:
-            conn.close()
-
-
-def atualizar_produto(id_produto, nome, preco, quantidade):
-    try:
-        conn = conectar()
-        cursor = conn.cursor()
-        cursor.execute(
-            "UPDATE produtos SET nome = ?, preco = ?, quantidade = ? WHERE id = ?",
-            (nome, preco, quantidade, id_produto),
-        )
-        conn.commit()
-        return True
-    except Exception:
-        return False
-    finally:
-        if conn:
-            conn.close()
-
-
-def encontrar_produto_por_id(id_produto):
-    try:
-        conn = conectar()
-        cursor = conn.cursor()
-        cursor.execute(
-            "SELECT id, nome, preco, quantidade FROM produtos WHERE id = ?", (id_produto,)
-        )
-        return cursor.fetchone()
-    except Exception:
-        return None
-    finally:
-        if conn:
-            conn.close()
+if __name__ == "__main__":
+    if criar_tabelas():
+        BD.listar_tabelas()
+        popular_dados_iniciais()
+        print("Dados iniciais (perfis e admin) verificados com sucesso!")
+    else:
+        print("Erro ao criar tabelas.")

@@ -127,7 +127,7 @@ def criar_tabelas() -> bool:
             """
             CREATE TABLE IF NOT EXISTS cursos (
                 id_curso INTEGER PRIMARY KEY,
-                id_professor INTEGER NOT NULL UNIQUE,
+                id_professor INTEGER NOT NULL,
                 nome_curso TEXT NOT NULL,
                 carga_horaria INTEGER NOT NULL CHECK(carga_horaria > 0),
                 descricao TEXT,

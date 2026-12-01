@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8" />
+    <title>Editar Curso - Fourth Weather</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
+</head>
+<body class="container py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>Editar Curso #{{ curso.id }}</h2>
+        <a href="{{ url_for('admin_cursos') }}" class="btn btn-outline-secondary">Voltar</a>
+    </div>
+
+    {% if erro %}<div class="alert alert-danger">{{ erro }}</div>{% endif %}
+
+    <div class="card p-3 shadow-sm">
+        <form method="POST">
+            <div class="mb-2">
+                <label class="form-label">Nome do Curso</label>
+                <input type="text" name="nome" value="{{ curso.nome }}" class="form-control" required />
+            </div>
+            <div class="mb-2">
+                <label class="form-label">Carga Horária (horas)</label>
+                <input type="number" name="carga_horaria" value="{{ curso.carga_horaria }}" min="1" class="form-control" required />
+            </div>
+            <div class="mb-2">
+                <label class="form-label">Descrição</label>
+                <input type="text" name="descricao" value="{{ curso.descricao }}" class="form-control" />
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Professor Responsável</label>
+                <select name="id_professor" class="form-select" required>
+                    {% for p in professores %}
+                        <option value="{{ p.id_professor }}" {% if p.id_professor == curso.id_professor %}selected{% endif %}>
+                            {{ p.nome }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <label class="form-label fw-semibold">Horários (deixe em branco para manter os atuais)</label>
+            <div class="mb-2">
+                {% for h in curso.horarios %}
+                    <span class="badge bg-light text-dark border me-1">
+                        {{ dias_semana[h['dia_semana']] }} {{ h['hora_inicio'] }}–{{ h['hora_fim'] }}
+                    </span>
+                {% endfor %}
+            </div>
+            {% for i in range(2) %}
+            <div class="row g-2 mb-2">
+                <div class="col-md-4">
+                    <select name="dia_semana" class="form-select">
+                        <option value="">Novo dia (opcional)</option>
+                        {% for num, dia in dias_semana.items() %}
+                            <option value="{{ num }}">{{ dia }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <input type="time" name="hora_inicio" class="form-control" />
+                </div>
+                <div class="col-md-4">
+                    <input type="time" name="hora_fim" class="form-control" />
+                </div>
+            </div>
+            {% endfor %}
+
+            <button type="submit" class="btn btn-primary mt-2">Salvar Alterações</button>
+            <a href="{{ url_for('admin_cursos') }}" class="btn btn-secondary mt-2">Cancelar</a>
+        </form>
+    </div>
+</body>
+</html>

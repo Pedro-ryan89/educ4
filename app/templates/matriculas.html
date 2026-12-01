@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8" />
+    <title>Matrículas - Fourth Weather</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
+</head>
+<body class="container py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="mb-0">Gerenciar Matrículas</h2>
+            <small class="text-muted">Administrador: {{ admin.nome }}</small>
+        </div>
+        <div>
+            <a href="{{ url_for('painel_admin') }}" class="btn btn-outline-primary me-1">Usuários</a>
+            <a href="{{ url_for('admin_cursos') }}" class="btn btn-outline-primary me-1">Cursos</a>
+            <a href="{{ url_for('admin_matriculas') }}" class="btn btn-primary me-2">Matrículas</a>
+            <a href="{{ url_for('logout') }}" class="btn btn-outline-danger">Sair</a>
+        </div>
+    </div>
+
+    {% if erro %}<div class="alert alert-danger">{{ erro }}</div>{% endif %}
+    {% if sucesso %}<div class="alert alert-success">{{ sucesso }}</div>{% endif %}
+
+    <div class="card p-3 shadow-sm mb-4">
+        <h4>Matricular Aluno em Curso</h4>
+        <form method="POST">
+            <div class="row g-2">
+                <div class="col-md-5">
+                    <select name="id_aluno" class="form-select" required>
+                        <option value="">Selecione o aluno...</option>
+                        {% for a in alunos %}
+                            <option value="{{ a.id_aluno }}">{{ a.nome }} ({{ a.matricula }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-5">
+                    <select name="id_curso" class="form-select" required>
+                        <option value="">Selecione o curso...</option>
+                        {% for c in cursos %}
+                            <option value="{{ c.id }}" {% if c.id == id_curso_sel %}selected{% endif %}>
+                                {{ c.nome }} — Prof. {{ c.nome_professor }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-success w-100">Matricular</button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <div class="card p-3 shadow-sm">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h4 class="mb-0">Alunos Matriculados por Curso</h4>
+            <form method="GET" class="d-flex gap-2">
+                <select name="id_curso" class="form-select" onchange="this.form.submit()">
+                    {% for c in cursos %}
+                        <option value="{{ c.id }}" {% if c.id == id_curso_sel %}selected{% endif %}>
+                            {{ c.nome }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </form>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Matrícula</th>
+                        <th>Aluno</th>
+                        <th>Login</th>
+                        <th>Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for m in matriculados %}
+                    <tr>
+                        <td><span class="badge bg-info text-dark">{{ m['matricula'] }}</span></td>
+                        <td><b>{{ m['nome_aluno'] }}</b></td>
+                        <td>{{ m['login_aluno'] }}</td>
+                        <td>
+                            <form method="POST" action="{{ url_for('cancelar_matricula', id_aluno=m['id_aluno'], id_curso=id_curso_sel) }}" class="d-inline" onsubmit="return confirm('Cancelar esta matrícula e apagar suas notas?');">
+                                <button type="submit" class="btn btn-danger btn-sm">Cancelar Matrícula</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="4" class="text-muted text-center">Nenhum aluno matriculado neste curso.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</body>
+</html>

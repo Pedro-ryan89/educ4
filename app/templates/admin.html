@@ -1,108 +1,163 @@
 <!doctype html>
 <html lang="pt-br">
-    <head>
-        <meta charset="UTF-8" />
-        <title>Painel Admin</title>
-        <link
-            href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css"
-            rel="stylesheet"
-        />
-    </head>
-    <body class="container py-4">
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <h2>Painel Administrativo - Bem-vindo, {{ nome }}.</h2>
-            <div>
-                <a href="{{ url_for('produtos') }}" class="btn btn-outline-primary me-2">Produtos</a>
-                <a href="{{ url_for('logout') }}" class="btn btn-outline-danger">Sair</a>
+<head>
+    <meta charset="UTF-8" />
+    <title>Painel Administrativo - Fourth Weather</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
+</head>
+<body class="container py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="mb-0">Painel Administrativo</h2>
+            <small class="text-muted">Bem-vindo, {{ admin.nome }}</small>
+        </div>
+        <div>
+            <a href="{{ url_for('painel_admin') }}" class="btn btn-primary me-1">Usuários</a>
+            <a href="{{ url_for('admin_cursos') }}" class="btn btn-outline-primary me-1">Cursos</a>
+            <a href="{{ url_for('admin_matriculas') }}" class="btn btn-outline-primary me-2">Matrículas</a>
+            <a href="{{ url_for('logout') }}" class="btn btn-outline-danger">Sair</a>
+        </div>
+    </div>
+
+    {% if erro %}<div class="alert alert-danger">{{ erro }}</div>{% endif %}
+    {% if sucesso %}<div class="alert alert-success">{{ sucesso }}</div>{% endif %}
+
+    <div class="card p-3 shadow-sm mb-4">
+        <h4>Cadastrar Usuário</h4>
+        <form method="POST" action="{{ url_for('painel_admin') }}">
+            <div class="row g-2">
+                <div class="col-md-4">
+                    <input type="text" name="nome" placeholder="Nome completo" class="form-control" required />
+                </div>
+                <div class="col-md-3">
+                    <input type="text" name="login" placeholder="Login" class="form-control" required />
+                </div>
+                <div class="col-md-2">
+                    <input type="password" name="senha" placeholder="Senha" class="form-control" required />
+                </div>
+                <div class="col-md-3">
+                    <select name="perfil" id="select-perfil" class="form-select" onchange="toggleMatricula()">
+                        <option value="aluno">Aluno</option>
+                        <option value="professor">Professor</option>
+                        <option value="admin">Administrador</option>
+                    </select>
+                </div>
             </div>
-        </div>
-
-        {% if erro %}
-        <div class="alert alert-danger">{{ erro }}</div>
-        {% endif %}
-
-        <div class="card p-3 shadow-sm mb-4">
-            <h4>Cadastrar Usuário</h4>
-            <form method="POST" action="{{ url_for('painel_admin') }}">
-                <input
-                    type="text"
-                    name="nome"
-                    placeholder="Nome"
-                    class="form-control mb-2"
-                    required
-                />
-                <input
-                    type="email"
-                    name="email"
-                    placeholder="E-mail"
-                    class="form-control mb-2"
-                    required
-                />
-                <input
-                    type="password"
-                    name="senha"
-                    placeholder="Senha"
-                    class="form-control mb-2"
-                    required
-                />
-                <select name="perfil" class="form-control mb-2">
-                    <option value="comum">Comum</option>
-                    <option value="admin">Administrador</option>
-                </select>
-                <button class="btn btn-success w-100">Salvar Usuário</button>
-            </form>
-        </div>
-
-        <div class="card p-3 shadow-sm mb-4">
-            <h4>Usuários Cadastrados</h4>
-            <div class="table-responsive">
-                <table class="table table-hover">
-                    <thead class="table-dark">
-                        <tr>
-                            <th>ID</th>
-                            <th>Nome</th>
-                            <th>E-mail</th>
-                            <th>Perfil</th>
-                            <th>Ações</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for u in usuarios %}
-                        <tr>
-                            <td>{{ u.id }}</td>
-                            <td><b>{{ u.nome }}</b></td>
-                            <td>{{ u.email }}</td>
-                            <td>
-                                <span
-                                    class="badge {% if u.perfil == 'admin' %}bg-danger{% else %}bg-secondary{% endif %}"
-                                    >{{ u.perfil }}</span
-                                >
-                            </td>
-                            <td>
-                                <a
-                                    href="{{ url_for('editar_usuario', id_usuario=u.id) }}"
-                                    class="btn btn-primary btn-sm"
-                                >
-                                    Alterar
-                                </a>
-                                {% if u.id != id %}
-                                <form
-                                    method="POST"
-                                    action="{{ url_for('excluir_usuario', id_usuario=u.id) }}"
-                                    class="d-inline"
-                                    onsubmit="return confirm('Tem certeza que deseja excluir este usuário?');"
-                                >
-                                    <button type="submit" class="btn btn-danger btn-sm">
-                                        Excluir
-                                    </button>
-                                </form>
-                                {% endif %}
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
+            <div class="mt-2" id="campo-matricula">
+                <input type="text" name="matricula" id="input-matricula" placeholder="Matrícula do aluno (ex.: MAT-2026-001)" class="form-control" required />
             </div>
+            <button type="submit" class="btn btn-success w-100 mt-3">Salvar Usuário</button>
+        </form>
+    </div>
+
+    <div class="card p-3 shadow-sm mb-4">
+        <h4>Alunos ({{ alunos|length }})</h4>
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead class="table-dark">
+                    <tr>
+                        <th>ID</th>
+                        <th>Matrícula</th>
+                        <th>Nome</th>
+                        <th>Login</th>
+                        <th>Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for a in alunos %}
+                    <tr>
+                        <td>{{ a.id }}</td>
+                        <td><span class="badge bg-info text-dark">{{ a.matricula }}</span></td>
+                        <td><b>{{ a.nome }}</b></td>
+                        <td>{{ a.login }}</td>
+                        <td>
+                            <a href="{{ url_for('editar_usuario', id_usuario=a.id) }}" class="btn btn-primary btn-sm">Editar</a>
+                            <form method="POST" action="{{ url_for('excluir_usuario', id_usuario=a.id) }}" class="d-inline" onsubmit="return confirm('Excluir este aluno e todas as suas matrículas?');">
+                                <button type="submit" class="btn btn-danger btn-sm">Excluir</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="5" class="text-muted text-center">Nenhum aluno cadastrado.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
         </div>
-    </body>
+    </div>
+
+    <div class="card p-3 shadow-sm mb-4">
+        <h4>Professores ({{ professores|length }})</h4>
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead class="table-dark">
+                    <tr>
+                        <th>ID</th>
+                        <th>Nome</th>
+                        <th>Login</th>
+                        <th>Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in professores %}
+                    <tr>
+                        <td>{{ p.id }}</td>
+                        <td><b>{{ p.nome }}</b></td>
+                        <td>{{ p.login }}</td>
+                        <td>
+                            <a href="{{ url_for('editar_usuario', id_usuario=p.id) }}" class="btn btn-primary btn-sm">Editar</a>
+                            <form method="POST" action="{{ url_for('excluir_usuario', id_usuario=p.id) }}" class="d-inline" onsubmit="return confirm('Excluir este professor?');">
+                                <button type="submit" class="btn btn-danger btn-sm">Excluir</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="4" class="text-muted text-center">Nenhum professor cadastrado.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card p-3 shadow-sm">
+        <h4>Administradores ({{ admins|length }})</h4>
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead class="table-dark">
+                    <tr>
+                        <th>ID</th>
+                        <th>Nome</th>
+                        <th>Login</th>
+                        <th>Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for u in admins %}
+                    <tr>
+                        <td>{{ u.id }}</td>
+                        <td><b>{{ u.nome }}</b></td>
+                        <td>{{ u.login }}</td>
+                        <td>
+                            <a href="{{ url_for('editar_usuario', id_usuario=u.id) }}" class="btn btn-primary btn-sm">Editar</a>
+                            {% if u.id != admin.id %}
+                            <form method="POST" action="{{ url_for('excluir_usuario', id_usuario=u.id) }}" class="d-inline" onsubmit="return confirm('Excluir este administrador?');">
+                                <button type="submit" class="btn btn-danger btn-sm">Excluir</button>
+                            </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        function toggleMatricula() {
+            const ehAluno = document.getElementById("select-perfil").value === "aluno";
+            document.getElementById("campo-matricula").style.display = ehAluno ? "block" : "none";
+            document.getElementById("input-matricula").required = ehAluno;
+        }
+        toggleMatricula();
+    </script>
+</body>
 </html>

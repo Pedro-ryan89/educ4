@@ -1,5 +1,11 @@
+import os
 import sqlite3
 from sqlite3 import Connection, Error
+
+DB_PATH = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    "educ4_data_base.db",
+)
 
 
 class BD:
@@ -10,7 +16,7 @@ class BD:
         """
 
         try:
-            conexao = sqlite3.connect("educ4_data_base.db")
+            conexao = sqlite3.connect(DB_PATH)
             conexao.execute("PRAGMA foreign_keys = ON")
             conexao.row_factory = sqlite3.Row  # bascimente faz o retorno nao ser mais uma tupla cega, se tornando um objeto que permite acessar as colunas pelo nome
             return conexao
@@ -96,7 +102,7 @@ class BD:
         """
 
         conexao = BD.conectar()
-        if not conexao:
+        if conexao is None:
             return False
         try:
             cursor = conexao.cursor()
@@ -104,11 +110,33 @@ class BD:
             conexao.commit()  # salvando de forma definitiva no BD
             return True
         except Error as e:
+            conexao.rollback()
             print(f"Erro na consulta: {e}")
             return False
         finally:
-            if conexao:
-                conexao.close()
+            conexao.close()
+
+    @staticmethod
+    def executar_insert(query: str, params: tuple = ()) -> int | None:
+        """
+        Executa uma query INSERT e retorna o ID (lastrowid) gerado.
+        Retorna None em caso de erro.
+        """
+
+        conexao = BD.conectar()
+        if conexao is None:
+            return None
+        try:
+            cursor = conexao.cursor()
+            cursor.execute(query, params)
+            conexao.commit()
+            return cursor.lastrowid
+        except Error as e:
+            conexao.rollback()
+            print(f"Erro na inserção: {e}")
+            return None
+        finally:
+            conexao.close()
 
 
 def criar_tabelas() -> bool:
@@ -235,7 +263,7 @@ def popular_dados_iniciais() -> bool:
     """
     Insere os perfis básicos e o usuário admin inicial caso não existam.
     """
-    
+
     inserir_perfil_admin = BD.executar_cud(
         "INSERT OR IGNORE INTO perfil (id_perfil, tipo_perfil) VALUES (1, 'admin')"
     )
@@ -258,6 +286,461 @@ def popular_dados_iniciais() -> bool:
         and inserir_perfil_aluno
         and inserir_admin
     )
+
+
+def autenticar_usuario(login: str, senha: str):
+    """
+    Autentica um usuário por login e senha, retornando seus dados básicos,
+    o tipo de perfil e os IDs especializados (id_aluno/matricula ou id_professor).
+    """
+
+    query = """
+        SELECT
+            u.id_usuario,
+            u.nome,
+            u.login,
+            p.tipo_perfil,
+            a.id_aluno,
+            a.matricula,
+            pr.id_professor
+        FROM usuarios u
+        JOIN perfil p ON u.id_perfil = p.id_perfil
+        LEFT JOIN alunos a ON a.id_usuario = u.id_usuario
+        LEFT JOIN professores pr ON pr.id_usuario = u.id_usuario
+        WHERE u.login = ? AND u.senha = ?
+    """
+    return BD.consultar_um_registro(query, (login, senha))
+
+
+def cadastrar_admin(nome: str, login: str, senha: str) -> int | None:
+    """
+    Cadastra um usuário administrativo (id_perfil = 1) e retorna id_usuario.
+    """
+
+    query = """
+        INSERT INTO usuarios (id_perfil, nome, login, senha)
+        VALUES (1, ?, ?, ?)
+    """
+    return BD.executar_insert(query, (nome, login, senha))
+
+
+def cadastrar_professor(nome: str, login: str, senha: str) -> int | None:
+    """
+    Cadastra um professor em usuarios (id_perfil = 2) e professores na mesma
+    transação. Retorna id_professor ou None em caso de erro.
+    """
+
+    conexao = BD.conectar()
+    if conexao is None:
+        return None
+    try:
+        cursor = conexao.cursor()
+        cursor.execute(
+            "INSERT INTO usuarios (id_perfil, nome, login, senha) VALUES (2, ?, ?, ?)",
+            (nome, login, senha),
+        )
+        id_usuario = cursor.lastrowid
+        cursor.execute(
+            "INSERT INTO professores (id_usuario) VALUES (?)",
+            (id_usuario,),
+        )
+        id_professor = cursor.lastrowid
+        conexao.commit()
+        return id_professor
+    except Error as e:
+        conexao.rollback()
+        print(f"Erro ao cadastrar professor: {e}")
+        return None
+    finally:
+        conexao.close()
+
+
+def cadastrar_aluno(nome: str, login: str, senha: str, matricula: str) -> int | None:
+    """
+    Cadastra um aluno em usuarios (id_perfil = 3) e alunos na mesma transação.
+    Retorna id_aluno ou None em caso de erro.
+    """
+
+    conexao = BD.conectar()
+    if conexao is None:
+        return None
+    try:
+        cursor = conexao.cursor()
+        cursor.execute(
+            "INSERT INTO usuarios (id_perfil, nome, login, senha) VALUES (3, ?, ?, ?)",
+            (nome, login, senha),
+        )
+        id_usuario = cursor.lastrowid
+        cursor.execute(
+            "INSERT INTO alunos (matricula, id_usuario) VALUES (?, ?)",
+            (matricula, id_usuario),
+        )
+        id_aluno = cursor.lastrowid
+        conexao.commit()
+        return id_aluno
+    except Error as e:
+        conexao.rollback()
+        print(f"Erro ao cadastrar aluno: {e}")
+        return None
+    finally:
+        conexao.close()
+
+
+def listar_alunos() -> list:
+    """
+    Retorna todos os alunos cadastrados ordenados por nome.
+    """
+
+    query = """
+        SELECT a.id_aluno, a.matricula, u.id_usuario, u.nome, u.login
+        FROM alunos a
+        JOIN usuarios u ON a.id_usuario = u.id_usuario
+        ORDER BY u.nome
+    """
+    return BD.consultar_todos_registros(query)
+
+
+def listar_professores() -> list:
+    """
+    Retorna todos os professores cadastrados ordenados por nome.
+    """
+
+    query = """
+        SELECT pr.id_professor, u.id_usuario, u.nome, u.login
+        FROM professores pr
+        JOIN usuarios u ON pr.id_usuario = u.id_usuario
+        ORDER BY u.nome
+    """
+    return BD.consultar_todos_registros(query)
+
+
+def listar_admins() -> list:
+    """
+    Retorna todos os usuários administrativos ordenados por nome.
+    """
+
+    query = """
+        SELECT u.id_usuario, u.nome, u.login
+        FROM usuarios u
+        WHERE u.id_perfil = 1
+        ORDER BY u.nome
+    """
+    return BD.consultar_todos_registros(query)
+
+
+def buscar_usuario_por_id(id_usuario: int):
+    """
+    Busca um usuário por id_usuario já trazendo seu perfil e IDs especializados
+    (id_aluno/matricula ou id_professor).
+    """
+
+    query = """
+        SELECT
+            u.id_usuario,
+            u.nome,
+            u.login,
+            p.tipo_perfil,
+            a.id_aluno,
+            a.matricula,
+            pr.id_professor
+        FROM usuarios u
+        JOIN perfil p ON u.id_perfil = p.id_perfil
+        LEFT JOIN alunos a ON a.id_usuario = u.id_usuario
+        LEFT JOIN professores pr ON pr.id_usuario = u.id_usuario
+        WHERE u.id_usuario = ?
+    """
+    return BD.consultar_um_registro(query, (id_usuario,))
+
+
+def atualizar_usuario(id_usuario: int, nome: str, login: str, senha: str = "") -> bool:
+    """
+    Atualiza nome, login e (se informada) senha de um usuário de qualquer perfil.
+    """
+
+    if senha:
+        query = (
+            "UPDATE usuarios SET nome = ?, login = ?, senha = ? WHERE id_usuario = ?"
+        )
+        return BD.executar_cud(query, (nome, login, senha, id_usuario))
+
+    query = "UPDATE usuarios SET nome = ?, login = ? WHERE id_usuario = ?"
+    return BD.executar_cud(query, (nome, login, id_usuario))
+
+
+def atualizar_matricula_aluno(id_usuario: int, matricula: str) -> bool:
+    """
+    Atualiza o código de matrícula de um aluno a partir do seu id_usuario.
+    """
+
+    query = "UPDATE alunos SET matricula = ? WHERE id_usuario = ?"
+    return BD.executar_cud(query, (matricula, id_usuario))
+
+
+def remover_usuario(id_usuario: int) -> bool:
+    """
+    Remove um usuário (admin, professor ou aluno) a partir da tabela usuarios.
+    - Para aluno: ON DELETE CASCADE remove alunos, matriculas e notas.
+    - Para professor com cursos vinculados: ON DELETE RESTRICT bloqueia (retorna False).
+    """
+
+    query = "DELETE FROM usuarios WHERE id_usuario = ?"
+    return BD.executar_cud(query, (id_usuario,))
+
+
+def cadastrar_curso(
+    id_professor: int, nome_curso: str, carga_horaria: int, descricao: str = ""
+) -> int | None:
+    """
+    Cadastra um curso vinculado a um único professor responsável e retorna id_curso.
+    """
+
+    query = """
+        INSERT INTO cursos (id_professor, nome_curso, carga_horaria, descricao)
+        VALUES (?, ?, ?, ?)
+    """
+    return BD.executar_insert(
+        query, (id_professor, nome_curso, carga_horaria, descricao)
+    )
+
+
+def adicionar_horario_curso(
+    id_curso: int, dia_semana: int, hora_inicio: str, hora_fim: str
+) -> int | None:
+    """
+    Adiciona um horário (dia_semana 1..7, hora_inicio e hora_fim em 'HH:MM') a um curso.
+    Retorna id_horario ou None em caso de erro.
+    """
+
+    query = """
+        INSERT INTO horarios_curso (id_curso, dia_semana, hora_inicio, hora_fim)
+        VALUES (?, ?, ?, ?)
+    """
+    return BD.executar_insert(query, (id_curso, dia_semana, hora_inicio, hora_fim))
+
+
+def listar_cursos() -> list:
+    """
+    Lista todos os cursos cadastrados com o nome do professor responsável.
+    """
+
+    query = """
+        SELECT
+            c.id_curso,
+            c.nome_curso,
+            c.carga_horaria,
+            c.descricao,
+            c.id_professor,
+            u.nome AS nome_professor
+        FROM cursos c
+        JOIN professores pr ON c.id_professor = pr.id_professor
+        JOIN usuarios u ON pr.id_usuario = u.id_usuario
+        ORDER BY c.nome_curso
+    """
+    return BD.consultar_todos_registros(query)
+
+
+def listar_cursos_por_professor(id_professor: int) -> list:
+    """
+    Lista apenas os cursos sob responsabilidade de um professor específico (HU5).
+    """
+
+    query = """
+        SELECT id_curso, id_professor, nome_curso, carga_horaria, descricao
+        FROM cursos
+        WHERE id_professor = ?
+        ORDER BY nome_curso
+    """
+    return BD.consultar_todos_registros(query, (id_professor,))
+
+
+def buscar_curso_por_id(id_curso: int):
+    """
+    Busca os dados de um curso específico pelo id_curso, incluindo o nome do professor.
+    """
+
+    query = """
+        SELECT
+            c.id_curso,
+            c.id_professor,
+            c.nome_curso,
+            c.carga_horaria,
+            c.descricao,
+            u.nome AS nome_professor
+        FROM cursos c
+        JOIN professores pr ON c.id_professor = pr.id_professor
+        JOIN usuarios u ON pr.id_usuario = u.id_usuario
+        WHERE c.id_curso = ?
+    """
+    return BD.consultar_um_registro(query, (id_curso,))
+
+
+def listar_horarios_curso(id_curso: int) -> list:
+    """
+    Lista todos os horários cadastrados para um curso específico.
+    """
+
+    query = """
+        SELECT id_horario, id_curso, dia_semana, hora_inicio, hora_fim
+        FROM horarios_curso
+        WHERE id_curso = ?
+        ORDER BY dia_semana, hora_inicio
+    """
+    return BD.consultar_todos_registros(query, (id_curso,))
+
+
+def atualizar_curso(
+    id_curso: int,
+    id_professor: int,
+    nome_curso: str,
+    carga_horaria: int,
+    descricao: str = "",
+) -> bool:
+    """
+    Atualiza os dados e/ou o professor responsável de um curso existente.
+    """
+
+    query = """
+        UPDATE cursos
+        SET id_professor = ?, nome_curso = ?, carga_horaria = ?, descricao = ?
+        WHERE id_curso = ?
+    """
+    return BD.executar_cud(
+        query, (id_professor, nome_curso, carga_horaria, descricao, id_curso)
+    )
+
+
+def remover_horarios_curso(id_curso: int) -> bool:
+    """
+    Remove todos os horários vinculados a um curso (útil ao atualizar a grade).
+    """
+
+    query = "DELETE FROM horarios_curso WHERE id_curso = ?"
+    return BD.executar_cud(query, (id_curso,))
+
+
+def remover_curso(id_curso: int) -> bool:
+    """
+    Remove um curso do sistema (ON DELETE CASCADE apaga horários, matrículas e notas).
+    """
+
+    query = "DELETE FROM cursos WHERE id_curso = ?"
+    return BD.executar_cud(query, (id_curso,))
+
+
+def listar_horarios_aluno(id_aluno: int) -> list:
+    """
+    Lista todos os horários dos cursos em que o aluno já está matriculado.
+    Serve para exibir a grade do aluno (HU4) e validar choque de horários (HU12).
+    """
+
+    query = """
+        SELECT c.id_curso, c.nome_curso, h.dia_semana, h.hora_inicio, h.hora_fim
+        FROM matriculas m
+        JOIN cursos c ON c.id_curso = m.id_curso
+        JOIN horarios_curso h ON h.id_curso = c.id_curso
+        WHERE m.id_aluno = ?
+        ORDER BY h.dia_semana, h.hora_inicio
+    """
+    return BD.consultar_todos_registros(query, (id_aluno,))
+
+
+def matricular_aluno(id_aluno: int, id_curso: int) -> bool:
+    """
+    Realiza a matrícula de um aluno em um curso.
+    A chave primária composta (id_aluno, id_curso) impede matrícula duplicada.
+    """
+
+    query = "INSERT INTO matriculas (id_aluno, id_curso) VALUES (?, ?)"
+    return BD.executar_cud(query, (id_aluno, id_curso))
+
+
+def cancelar_matricula(id_aluno: int, id_curso: int) -> bool:
+    """
+    Remove a matrícula de um aluno em um curso (ON DELETE CASCADE remove as notas).
+    """
+
+    query = "DELETE FROM matriculas WHERE id_aluno = ? AND id_curso = ?"
+    return BD.executar_cud(query, (id_aluno, id_curso))
+
+
+def listar_alunos_do_curso(id_curso: int) -> list:
+    """
+    Lista os alunos matriculados em um curso junto com suas 4 notas (LEFT JOIN).
+    Atende ao Administrativo (HU12) e ao Professor (HU6 e HU8).
+    """
+
+    query = """
+        SELECT
+            a.id_aluno,
+            a.matricula,
+            u.id_usuario,
+            u.nome AS nome_aluno,
+            u.login AS login_aluno,
+            n.atividade_1,
+            n.atividade_2,
+            n.atividade_3,
+            n.trabalho_final
+        FROM matriculas m
+        JOIN alunos a ON a.id_aluno = m.id_aluno
+        JOIN usuarios u ON u.id_usuario = a.id_usuario
+        LEFT JOIN notas n ON n.id_aluno = m.id_aluno AND n.id_curso = m.id_curso
+        WHERE m.id_curso = ?
+        ORDER BY u.nome
+    """
+    return BD.consultar_todos_registros(query, (id_curso,))
+
+
+def salvar_notas(
+    id_aluno: int,
+    id_curso: int,
+    atividade_1: float | None,
+    atividade_2: float | None,
+    atividade_3: float | None,
+    trabalho_final: float | None,
+) -> bool:
+    """
+    Cadastra ou altera as 4 notas de um aluno matriculado em um curso (HU7).
+    Aceita None para avaliações ainda não lançadas; CHECK (0..10) valida os valores.
+    """
+
+    query = """
+        INSERT OR REPLACE INTO notas
+            (id_aluno, id_curso, atividade_1, atividade_2, atividade_3, trabalho_final)
+        VALUES (?, ?, ?, ?, ?, ?)
+    """
+    return BD.executar_cud(
+        query,
+        (id_aluno, id_curso, atividade_1, atividade_2, atividade_3, trabalho_final),
+    )
+
+
+def listar_boletim_aluno(id_aluno: int) -> list:
+    """
+    Lista os cursos em que o aluno está matriculado com dados do curso,
+    professor responsável e suas 4 notas (HU2, HU3 e HU4).
+    """
+
+    query = """
+        SELECT
+            c.id_curso,
+            c.nome_curso,
+            c.descricao,
+            c.carga_horaria,
+            u_prof.nome AS nome_professor,
+            u_prof.login AS login_professor,
+            n.atividade_1,
+            n.atividade_2,
+            n.atividade_3,
+            n.trabalho_final
+        FROM matriculas m
+        JOIN cursos c ON c.id_curso = m.id_curso
+        JOIN professores pr ON pr.id_professor = c.id_professor
+        JOIN usuarios u_prof ON u_prof.id_usuario = pr.id_usuario
+        LEFT JOIN notas n ON n.id_aluno = m.id_aluno AND n.id_curso = m.id_curso
+        WHERE m.id_aluno = ?
+        ORDER BY c.nome_curso
+    """
+    return BD.consultar_todos_registros(query, (id_aluno,))
 
 
 if __name__ == "__main__":

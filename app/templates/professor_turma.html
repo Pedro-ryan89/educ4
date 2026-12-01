@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8" />
+    <title>Turma {{ curso.nome }} - Fourth Weather</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
+</head>
+<body class="container py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="mb-0">{{ curso.nome }}</h2>
+            <small class="text-muted">Professor: {{ professor.nome }} | {{ curso.carga_horaria }}h</small>
+        </div>
+        <div>
+            <a href="{{ url_for('painel_professor') }}" class="btn btn-outline-secondary me-2">Meus Cursos</a>
+            <a href="{{ url_for('logout') }}" class="btn btn-outline-danger">Sair</a>
+        </div>
+    </div>
+
+    {% if erro %}<div class="alert alert-danger">{{ erro }}</div>{% endif %}
+    {% if sucesso %}<div class="alert alert-success">{{ sucesso }}</div>{% endif %}
+
+    <div class="row g-2 mb-4">
+        <div class="col-md-2"><div class="card p-2 text-center"><small class="text-muted">Alunos</small><b>{{ resumo.total }}</b></div></div>
+        <div class="col-md-2"><div class="card p-2 text-center"><small class="text-muted">Aprovados</small><b class="text-success">{{ resumo.aprovados }}</b></div></div>
+        <div class="col-md-2"><div class="card p-2 text-center"><small class="text-muted">Reprovados</small><b class="text-danger">{{ resumo.reprovados }}</b></div></div>
+        <div class="col-md-2"><div class="card p-2 text-center"><small class="text-muted">Cursando</small><b class="text-secondary">{{ resumo.cursando }}</b></div></div>
+        <div class="col-md-4"><div class="card p-2 text-center"><small class="text-muted">Média Geral da Turma</small><b>{{ "%.2f"|format(resumo.media_geral) if resumo.media_geral is not none else "-" }}</b></div></div>
+    </div>
+
+    <div class="card p-3 shadow-sm">
+        <h4>Lançamento de Notas e Desempenho</h4>
+        <p class="text-muted small">Atividades 1, 2 e 3 possuem peso 1; Trabalho Final possui peso 2. Aprovação com média &ge; 7,0.</p>
+
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Matrícula</th>
+                        <th>Aluno</th>
+                        <th>Ativ. 1 (p1)</th>
+                        <th>Ativ. 2 (p1)</th>
+                        <th>Ativ. 3 (p1)</th>
+                        <th>Trab. Final (p2)</th>
+                        <th>Média</th>
+                        <th>Situação</th>
+                        <th>Ação</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for a in alunos %}
+                    <tr>
+                        <td>
+                            <form id="nota-{{ a.id_aluno }}" method="POST">
+                                <input type="hidden" name="id_aluno" value="{{ a.id_aluno }}" />
+                            </form>
+                            <span class="badge bg-info text-dark">{{ a.matricula }}</span>
+                        </td>
+                        <td><b>{{ a.nome }}</b></td>
+                        <td><input type="number" form="nota-{{ a.id_aluno }}" name="atividade_1" step="0.1" min="0" max="10" value="{{ '' if a.nota.atividade_1 is none else a.nota.atividade_1 }}" class="form-control form-control-sm" style="width: 80px;" /></td>
+                        <td><input type="number" form="nota-{{ a.id_aluno }}" name="atividade_2" step="0.1" min="0" max="10" value="{{ '' if a.nota.atividade_2 is none else a.nota.atividade_2 }}" class="form-control form-control-sm" style="width: 80px;" /></td>
+                        <td><input type="number" form="nota-{{ a.id_aluno }}" name="atividade_3" step="0.1" min="0" max="10" value="{{ '' if a.nota.atividade_3 is none else a.nota.atividade_3 }}" class="form-control form-control-sm" style="width: 80px;" /></td>
+                        <td><input type="number" form="nota-{{ a.id_aluno }}" name="trabalho_final" step="0.1" min="0" max="10" value="{{ '' if a.nota.trabalho_final is none else a.nota.trabalho_final }}" class="form-control form-control-sm" style="width: 80px;" /></td>
+                        <td><b>{{ "%.2f"|format(a.nota.media) if a.nota.media is not none else "-" }}</b></td>
+                        <td>
+                            <span class="badge {% if a.nota.situacao == 'Aprovado' %}bg-success{% elif a.nota.situacao == 'Reprovado' %}bg-danger{% else %}bg-secondary{% endif %}">
+                                {{ a.nota.situacao }}
+                            </span>
+                        </td>
+                        <td><button type="submit" form="nota-{{ a.id_aluno }}" class="btn btn-success btn-sm">Salvar</button></td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="9" class="text-muted text-center">Nenhum aluno matriculado neste curso.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</body>
+</html>

@@ -117,8 +117,8 @@ class Administrador(Usuario):
 
     def listar_admins(self) -> list["Administrador"]:
         return [
-            Administrador(u["id_usuario"], u["nome"], u["login"])
-            for u in db.listar_admins()
+            Administrador(usuario["id_usuario"], usuario["nome"], usuario["login"])
+            for usuario in db.listar_admins()
         ]
 
     def cadastrar_curso(self, curso: "Curso"):
@@ -432,7 +432,7 @@ class Curso:
         curso = db.buscar_curso_por_id(id_curso)
         if not curso:
             return None
-            
+
         return Curso(
             curso["nome_curso"],
             curso["carga_horaria"],
@@ -450,7 +450,9 @@ class Curso:
 if __name__ == "__main__":
     admin = Administrador(1, "Admin", "admin@educ4.com")
     prof = Professor(2, "Carlos", "carlos@prof.educ4.com", id_professor=1)
-    aluno = Aluno(3, "Pedro Ryan", "pedro@aluno.educ4.com", matricula="2026111001", id_aluno=1)
+    aluno = Aluno(
+        3, "Pedro Ryan", "pedro@aluno.educ4.com", matricula="2026111001", id_aluno=1
+    )
     nota = Nota(6.0, 6.0, 6.0, 9.0)
 
     for usuario in (admin, prof, aluno):

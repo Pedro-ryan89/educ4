@@ -1,11 +1,11 @@
 import sys
 import os
-import sqlite3
 
-# Adiciona a raiz do projeto ao path do Python para encontrar educ4_database
-sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# Adiciona a raiz do projeto ao path do Python para encontrar app.database
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from educ4_database import BD, criar_tabelas, popular_dados_iniciais
+import app.database as db
+from app.database import BD, criar_tabelas, popular_dados_iniciais
 
 # Caminho absoluto para o banco de teste dentro da pasta testes_educ4
 DIRETORIO_TESTES = os.path.dirname(os.path.abspath(__file__))
@@ -15,20 +15,7 @@ def criar_banco_teste():
     # Remove se já existir para começar zerado e consistente
     if os.path.exists(BANCO_TESTE):
         os.remove(BANCO_TESTE)
-
-    conexao = sqlite3.connect(BANCO_TESTE)
-    conexao.execute("PRAGMA foreign_keys = ON")
-    conexao.row_factory = sqlite3.Row
-    return conexao
-
-def conectar_teste():
-    conexao = sqlite3.connect(BANCO_TESTE)
-    conexao.execute("PRAGMA foreign_keys = ON")
-    conexao.row_factory = sqlite3.Row
-    return conexao
-
-# Substitui o método conectar do BD para usar o banco de teste
-BD.conectar = staticmethod(conectar_teste)
+    db.DB_PATH = BANCO_TESTE
 
 def rodar_testes():
     print("==================================================")

@@ -1,5 +1,3 @@
-/ras/
-
 # Python cache
 __pycache__/
 *.py[cod]
@@ -22,9 +20,3 @@ htmlcov/
 .idea/
 .DS_Store
 Thumbs.db
-
-
-# arquivos aleatorios
-estrutura_escrita_BD_Educ4.md
-normalizacao_BD_Educ4.md
-
